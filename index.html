@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Consonance / Dissonance Puzzle</title>
+<style>
+  body { font-family: ui-monospace, monospace; background:#111; color:#eee; padding:20px; max-width:720px; margin:auto; line-height:1.4; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  h2 { font-size:18px; margin:0 0 4px; }
+  h3 { font-size:13px; color:#aaa; margin:14px 0 6px; text-transform:uppercase; letter-spacing:1px; }
+  p  { color:#aaa; font-size:13px; margin:4px 0 16px; }
+  section { border-top:1px solid #333; padding-top:22px; margin-top:28px; }
+  section:first-of-type { border-top:none; padding-top:6px; margin-top:14px; }
+  .row { display:flex; gap:8px; padding:14px; background:#1c1c1c; border-radius:8px; min-height:64px; flex-wrap:wrap; align-items:center; }
+  .arr { border:2px dashed #444; }
+  .note { background:#3a3a3a; color:#eee; padding:10px 14px; border-radius:6px; cursor:pointer; user-select:none; font-size:14px; border:1px solid #555; display:inline-flex; align-items:center; gap:8px; }
+  .note:hover { background:#4a4a4a; }
+  .note .play { background:#555; border:none; color:#eee; padding:2px 8px; border-radius:4px; font-size:12px; cursor:pointer; }
+  .note .play:hover { background:#777; }
+  .arr .note { background:#1e3a4a; border-color:#3a6a8a; }
+  .gap { color:#888; font-size:11px; min-width:36px; text-align:center; font-variant-numeric:tabular-nums; }
+  button.ctrl { font:inherit; background:#2a2a2a; color:#eee; border:1px solid #555; padding:8px 14px; border-radius:6px; cursor:pointer; margin-right:8px; margin-bottom:6px; }
+  button.ctrl:hover { background:#3a3a3a; }
+  .score { font-size:20px; padding:10px 0 4px; }
+  .best, .optimal { color:#888; font-size:13px; }
+  .pitch { font-size:11px; color:#aaa; }
+  .global { background:#1c1c1c; border-radius:8px; padding:10px 14px; margin-bottom:16px; display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .global span { font-size:13px; color:#aaa; }
+</style>
+</head>
+<body>
+
+<h1>Consonance / Dissonance Puzzle</h1>
+<p>Two halves of the same problem. Trained ears <b>win Phase 1</b> easily; the same training <b>handicaps them in Phase 2</b> because their auto-correct-to-nearest-note hides the most-dissonant pitches from them. Score the gap.</p>
+
+<div class="global">
+  <span>Playback:</span>
+  <button class="ctrl" id="chordBtn" onclick="toggleChord()">Mode: sequential</button>
+</div>
+
+<!-- Phase 1 -->
+<section data-phase="1">
+  <h2>Phase 1 · Maximize Consonance</h2>
+  <p>Arrange 8 familiar 12-TET pitches so total pairwise roughness is <b>minimum</b>. Stack octaves, fifths, fourths adjacent. Trained ear: you should win this.</p>
+  <h3>Pool</h3><div class="row pool" data-phase="1"></div>
+  <h3>Arrangement</h3><div class="row arr" data-phase="1"></div>
+  <div style="margin:10px 0">
+    <button class="ctrl" onclick="play(1)">▶ Play</button>
+    <button class="ctrl" onclick="reset(1)">Reset</button>
+    <button class="ctrl" onclick="random(1)">Shuffle</button>
+  </div>
+  <div class="score" data-phase="1">Score: 0.000</div>
+  <div class="best" data-phase="1">—</div>
+  <div class="optimal" data-phase="1">Optimal: computing…</div>
+</section>
+
+<!-- Phase 2 -->
+<section data-phase="2">
+  <h2>Phase 2 · Maximize Dissonance</h2>
+  <p>Arrange 8 microtonal pitches (irregular non-12-TET spacings) to <b>maximize</b> sensory roughness. Your trained ear will try to "correct" each pitch toward a familiar note — fight it.</p>
+  <h3>Pool</h3><div class="row pool" data-phase="2"></div>
+  <h3>Arrangement</h3><div class="row arr" data-phase="2"></div>
+  <div style="margin:10px 0">
+    <button class="ctrl" onclick="play(2)">▶ Play</button>
+    <button class="ctrl" onclick="reset(2)">Reset</button>
+    <button class="ctrl" onclick="random(2)">Shuffle</button>
+  </div>
+  <div class="score" data-phase="2">Score: 0.000</div>
+  <div class="best" data-phase="2">—</div>
+  <div class="optimal" data-phase="2">Optimal: computing…</div>
+</section>
+
+<script>
+const phases = {
+  1: {
+    goal: 'min',
+    pitches: [
+      { id:0, freq:261.63, label:'C4' }, { id:1, freq:329.63, label:'E4' },
+      { id:2, freq:392.00, label:'G4' }, { id:3, freq:440.00, label:'A4' },
+      { id:4, freq:493.88, label:'B4' }, { id:5, freq:523.25, label:'C5' },
+      { id:6, freq:587.33, label:'D5' }, { id:7, freq:698.46, label:'F5' }
+    ]
+  },
+  2: {
+    goal: 'max',
+    pitches: [
+      { id:0, freq:233, label:'N1' }, { id:1, freq:247, label:'N2' },
+      { id:2, freq:264, label:'N3' }, { id:3, freq:281, label:'N4' },
+      { id:4, freq:295, label:'N5' }, { id:5, freq:315, label:'N6' },
+      { id:6, freq:333, label:'N7' }, { id:7, freq:358, label:'N8' }
+    ]
+  }
+};
+
+const arrs    = { 1: [], 2: [] };
+const best    = { 1: null, 2: null };
+const optimal = { 1: null, 2: null };
+let chordMode = false;
+let ctx;
+
+// --- scoring -----------------------------------------------------------
+function pureRoughness(f1, f2) {
+  const [a, b] = f1 < f2 ? [f1, f2] : [f2, f1];
+  const s  = 0.24 / (0.0207 * a + 18.96);
+  const df = b - a;
+  return Math.exp(-3.5 * s * df) - Math.exp(-5.75 * s * df);
+}
+function complexRoughness(f1, f2, N = 5) {
+  let total = 0;
+  for (let i = 1; i <= N; i++)
+    for (let j = 1; j <= N; j++)
+      total += (1/i) * (1/j) * pureRoughness(f1 * i, f2 * j);
+  return total;
+}
+function arrScore(ids, pitches) {
+  let s = 0;
+  for (let i = 1; i < ids.length; i++)
+    s += complexRoughness(pitches[ids[i-1]].freq, pitches[ids[i]].freq);
+  return s;
+}
+function findExtremum(pitches, goal) {
+  let target = goal === 'max' ? -Infinity : Infinity;
+  let bestPerm = null;
+  const cmp = goal === 'max' ? (a,b) => a > b : (a,b) => a < b;
+  const ids = pitches.map(p => p.id);
+  const cur = [];
+  (function perm(rest) {
+    if (!rest.length) {
+      const s = arrScore(cur, pitches);
+      if (cmp(s, target)) { target = s; bestPerm = [...cur]; }
+      return;
+    }
+    for (let i = 0; i < rest.length; i++) {
+      cur.push(rest[i]);
+      perm(rest.slice(0,i).concat(rest.slice(i+1)));
+      cur.pop();
+    }
+  })(ids);
+  return { score: target, perm: bestPerm };
+}
+
+// --- DOM helpers -------------------------------------------------------
+function el(tag, attrs={}, children=[]) {
+  const e = document.createElement(tag);
+  Object.entries(attrs).forEach(([k,v]) => k.startsWith('on') ? (e[k]=v) : e.setAttribute(k,v));
+  children.forEach(c => e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c));
+  return e;
+}
+function noteEl(phase, p, inArr) {
+  const playBtn = el('button', { class:'play', title:'preview' }, ['🔊']);
+  playBtn.onclick = ev => { ev.stopPropagation(); playOne(p.freq); };
+  const e = el('div', { class:'note', draggable:'true' }, [
+    p.label,
+    el('span', { class:'pitch' }, [`${p.freq.toFixed(p.freq < 100 ? 2 : 0)}Hz`]),
+    playBtn
+  ]);
+  e.ondragstart = ev => ev.dataTransfer.setData('text', `${phase}:${p.id}`);
+  e.onclick = () => {
+    if (inArr) arrs[phase] = arrs[phase].filter(x => x !== p.id);
+    else arrs[phase].push(p.id);
+    render(phase);
+  };
+  return e;
+}
+function render(phase) {
+  const ph = phases[phase];
+  const pool = document.querySelector(`.pool[data-phase="${phase}"]`);
+  const arrDiv = document.querySelector(`.arr[data-phase="${phase}"]`);
+  pool.innerHTML = ''; arrDiv.innerHTML = '';
+  ph.pitches.forEach(p => { if (!arrs[phase].includes(p.id)) pool.appendChild(noteEl(phase, p, false)); });
+  arrs[phase].forEach((id, i) => {
+    arrDiv.appendChild(noteEl(phase, ph.pitches[id], true));
+    if (i < arrs[phase].length - 1) {
+      const r = complexRoughness(ph.pitches[id].freq, ph.pitches[arrs[phase][i+1]].freq);
+      arrDiv.appendChild(el('span', { class:'gap' }, [r.toFixed(2)]));
+    }
+  });
+  arrDiv.ondragover = ev => ev.preventDefault();
+  arrDiv.ondrop = ev => {
+    const [srcPhase, idStr] = ev.dataTransfer.getData('text').split(':');
+    if (parseInt(srcPhase) !== phase) return;
+    const id = parseInt(idStr);
+    if (!arrs[phase].includes(id)) arrs[phase].push(id);
+    render(phase);
+  };
+
+  const score = arrScore(arrs[phase], ph.pitches);
+  const opt = optimal[phase];
+  let pctMsg = '';
+  if (opt && arrs[phase].length === ph.pitches.length) {
+    if (ph.goal === 'max') pctMsg = `  (${(100*score/opt.score).toFixed(1)}% of optimal)`;
+    else                   pctMsg = `  (${(score/opt.score).toFixed(2)}× optimal, lower=better)`;
+  }
+  document.querySelector(`.score[data-phase="${phase}"]`).textContent =
+    `Score: ${score.toFixed(3)}${pctMsg}  (${arrs[phase].length}/${ph.pitches.length} placed)`;
+
+  const better = best[phase] === null ||
+    (ph.goal === 'max' ? score > best[phase] : score < best[phase]);
+  if (better && arrs[phase].length === ph.pitches.length) best[phase] = score;
+  document.querySelector(`.best[data-phase="${phase}"]`).textContent =
+    best[phase] !== null ? `Your best: ${best[phase].toFixed(3)}` : '—';
+
+  if (opt) {
+    const labels = opt.perm.map(i => ph.pitches[i].label).join(' → ');
+    document.querySelector(`.optimal[data-phase="${phase}"]`).textContent =
+      `${ph.goal === 'max' ? 'Maximum' : 'Minimum'} possible: ${opt.score.toFixed(3)} — one optimal ordering: ${labels}`;
+  }
+}
+
+// --- audio -------------------------------------------------------------
+function playOne(freq, dur = 0.5) {
+  if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+  const now = ctx.currentTime;
+  for (let h = 1; h <= 4; h++) {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.frequency.value = freq * h;
+    g.gain.setValueAtTime(0, now);
+    g.gain.linearRampToValueAtTime(0.15 / h, now + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    o.connect(g).connect(ctx.destination);
+    o.start(now); o.stop(now + dur);
+  }
+}
+function play(phase) {
+  const a = arrs[phase];
+  if (a.length < 2) return;
+  const ph = phases[phase];
+  if (chordMode) a.forEach(id => playOne(ph.pitches[id].freq, 2.5));
+  else a.forEach((id, i) => setTimeout(() => playOne(ph.pitches[id].freq, 0.55), i * 500));
+}
+function toggleChord() {
+  chordMode = !chordMode;
+  document.getElementById('chordBtn').textContent = `Mode: ${chordMode ? 'chord (overlap)' : 'sequential'}`;
+}
+
+// --- controls ----------------------------------------------------------
+function reset(phase)  { arrs[phase] = []; render(phase); }
+function random(phase) {
+  const n = phases[phase].pitches.length;
+  arrs[phase] = Array.from({length:n}, (_,i)=>i);
+  for (let i = arrs[phase].length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arrs[phase][i], arrs[phase][j]] = [arrs[phase][j], arrs[phase][i]];
+  }
+  render(phase);
+}
+
+// init: render both, compute optima async
+render(1); render(2);
+setTimeout(() => { optimal[1] = findExtremum(phases[1].pitches, phases[1].goal); render(1); }, 30);
+setTimeout(() => { optimal[2] = findExtremum(phases[2].pitches, phases[2].goal); render(2); }, 300);
+</script>
+</body>
+</html>
