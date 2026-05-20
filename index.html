@@ -6,7 +6,13 @@
 <title>Consonance / Dissonance Puzzle</title>
 <style>
   body { font-family: ui-monospace, monospace; background:#111; color:#eee; padding:20px; max-width:720px; margin:auto; line-height:1.4; }
-  h1 { font-size:22px; margin:0 0 4px; }
+  h1 { font-size:22px; margin:0 0 4px; display:flex; align-items:center; gap:12px; }
+  h1 img { height:36px; width:auto; }
+  footer { margin-top:50px; padding-top:24px; border-top:1px solid #333; color:#aaa; font-size:13px; line-height:1.55; }
+  footer h3 { font-size:14px; color:#eee; margin-top:18px; text-transform:none; letter-spacing:0; }
+  footer p  { color:#aaa; font-size:13px; }
+  footer code { background:#222; padding:1px 5px; border-radius:3px; font-size:12px; }
+  footer a  { color:#7cf; }
   h2 { font-size:18px; margin:0 0 4px; }
   h3 { font-size:13px; color:#aaa; margin:14px 0 6px; text-transform:uppercase; letter-spacing:1px; }
   p  { color:#aaa; font-size:13px; margin:4px 0 16px; }
@@ -31,7 +37,7 @@
 </head>
 <body>
 
-<h1>Consonance / Dissonance Puzzle</h1>
+<h1><img src="m0usu.png" alt="m0usu"> Consonance / Dissonance Puzzle</h1>
 <p>Two halves of the same problem. Trained ears <b>win Phase 1</b> easily; the same training <b>handicaps them in Phase 2</b> because their auto-correct-to-nearest-note hides the most-dissonant pitches from them. Score the gap.</p>
 
 <div class="global">
@@ -251,5 +257,31 @@ render(1); render(2);
 setTimeout(() => { optimal[1] = findExtremum(phases[1].pitches, phases[1].goal); render(1); }, 30);
 setTimeout(() => { optimal[2] = findExtremum(phases[2].pitches, phases[2].goal); render(2); }, 300);
 </script>
+
+<footer>
+  <h3>What this is</h3>
+  <p>Two halves of the same task, side by side:</p>
+  <ul>
+    <li><b>Phase 1</b> — arrange 8 familiar 12-TET pitches into the most <i>consonant</i> sequence.</li>
+    <li><b>Phase 2</b> — arrange 8 microtonal pitches (irregular non-12-TET spacings) into the most <i>dissonant</i> sequence.</li>
+  </ul>
+  <p>Scoring is Plomp–Levelt sensory roughness (Sethares 1993) summed over the first 5 harmonic partials of each tone, then summed over every adjacent pair in the arrangement. The optimal score for each phase is brute-forced across all 8! = 40,320 permutations and displayed.</p>
+
+  <h3>Why two phases</h3>
+  <p>Trained western ears develop <i>categorical pitch perception</i> — every incoming pitch is auto-rounded to the nearest familiar 12-TET note. That makes you fast at Phase 1 (the consonance task) and slow at Phase 2, because the most-dissonant pitches live in the cracks <i>between</i> familiar notes — and your auto-rounding hides them from you.</p>
+  <p>The gap between your Phase 2 score and the computed maximum is a literal measurement of how much your training is blinding you.</p>
+
+  <h3>Layman version</h3>
+  <p>Some note combinations sound nice together (consonance). Others sound nasty (dissonance) — when two pitches are close in frequency, the sound waves bump into each other in your ear and create a buzz. There's a sweet spot of "just close enough to maximally buzz."</p>
+  <p>Western music uses a fixed grid of 12 notes per octave (the piano keys). Anyone raised on western music expects those 12 exactly; anything between them sounds "off-key." Trained musicians develop this even more strongly — their brain auto-rounds any pitch to the nearest familiar note, like spelling autocorrect for sound.</p>
+  <p>In Phase 1 (make it pretty) that autocorrect is an advantage — they know the rules of "pretty." In Phase 2 (make it ugly) it becomes a handicap — the ugliest pitches live in the cracks between familiar notes, and their autocorrect hides those cracks from them. The gap between their Phase 2 score and the computer's calculated maximum is a number that measures how much their training is blinding them.</p>
+
+  <h3>Run locally</h3>
+  <p>Open <code>index.html</code> in any browser. No build, no dependencies.</p>
+
+  <h3>Source</h3>
+  <p><a href="https://github.com/jackgrauer/dissonance-puzzle">github.com/jackgrauer/dissonance-puzzle</a></p>
+</footer>
+
 </body>
 </html>
